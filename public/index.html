@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DNS Alias Creator for Secure DNS</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="login" class="landing hidden">
+    <div class="card login-card">
+      <h1>Admin Sign In</h1>
+      <p>Enter the admin token to manage aliases.</p>
+      <div class="inline">
+        <input id="loginToken" type="password" placeholder="Admin token" />
+        <button id="loginBtn">Sign In</button>
+      </div>
+      <p id="loginError" class="error hidden">Incorrect token. Please try again.</p>
+      <small class="muted">If the server is configured without a token, this screen will be skipped.</small>
+    </div>
+  </div>
+
+  <div class="container" id="app" style="display:none">
+    <div class="topbar hidden"><div class="spacer"></div><button id="signOutBtn" class="ghost" type="button">Sign out</button></div>
+
+    <h1>DNS Alias Creator for Secure DNS</h1>
+    <p>Create a personal DoH/DoT/DoQ alias like <code id="exampleAlias">appa.&lt;suffix&gt;.&lt;domain&gt;</code>.</p>
+
+    <form id="aliasForm">
+      <label for="alias">Alias</label>
+      <div class="inline">
+        <input id="alias" name="alias" placeholder="appa" required minlength="1" maxlength="63" pattern="[a-z0-9][-a-z0-9]*[a-z0-9]" />
+        <span class="suffix">.<span id="subSuffix"></span>.<span id="baseDomain"></span></span>
+      </div>
+      <div class="actions">
+        <button type="submit">Create Alias</button>
+      </div>
+    </form>
+
+    <div id="result" class="card hidden">
+      <h2>Configure your devices</h2>
+      <p>To start using DNS to block ads and secure your device, configure your DoH/DoT/DoQ endpoints:</p>
+      <ul id="urls"></ul>
+    </div>
+
+    <div class="card">
+      <h2>Existing aliases</h2>
+      <div id="aliasActions" class="actions">
+        <button id="refreshList" type="button">Refresh</button>
+        <button id="deleteSelected" class="danger" type="button">Delete Selected</button>
+      </div>
+      <div id="aliasList" class="list"></div>
+    </div>
+
+    <div class="card rename">
+      <h2>Rename alias</h2>
+      <form id="renameForm">
+        <div class="grid2">
+          <div>
+            <label for="fromAlias">From</label>
+            <div class="inline">
+              <input id="fromAlias" placeholder="appa" required />
+              <span class="suffix">.<span class="subSuffix">—</span>.<span class="baseDom">—</span></span>
+            </div>
+          </div>
+          <div>
+            <label for="toAlias">To</label>
+            <div class="inline">
+              <input id="toAlias" placeholder="saugata" required />
+              <span class="suffix">.<span class="subSuffix">—</span>.<span class="baseDom">—</span></span>
+            </div>
+          </div>
+        </div>
+        <div class="actions"><button type="submit">Rename</button></div>
+        <small id="renameExample" class="muted">Example:</small>
+      </form>
+    </div>
+
+    <footer>
+      <small>Powered by Cloudflare DNS API • © iAmSaugata</small>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/script.js"></script>
+</body>
+</html>
