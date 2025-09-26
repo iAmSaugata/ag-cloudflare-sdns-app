@@ -27,7 +27,7 @@ These per‑user hostnames (e.g., `appa.doh.example.com`) allow you to tag/ident
 ## 🧩 How it works
 
 - The app creates **CNAME** records in your Cloudflare zone that point to a single target host (your DoH endpoint).  
-- Example: `appa.doh.reddit.com → doh.reddit.com`  
+- Example: `appa.doh.reddit.com → saugata.doh.reddit.com`  
 - The UI and API are served from the same container (Node.js/Express), typically behind your reverse proxy / Cloudflare.
 
 ---
