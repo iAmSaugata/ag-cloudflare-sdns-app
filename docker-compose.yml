@@ -9,7 +9,7 @@ services:
     environment:
       CF_API_TOKEN: cf_xxx_your_token_here
       CF_ZONE_ID: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      BASE_DOMAIN: "technochat.in"
+      BASE_DOMAIN: "reddit.com"
       SUBDOMAIN_SUFFIX: "doh"
       DOH_TARGET: "doh.reddit.com"
       ADMIN_SHARED_SECRET: please-change-me
