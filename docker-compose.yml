@@ -11,7 +11,7 @@ services:
       CF_ZONE_ID: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       BASE_DOMAIN: "technochat.in"
       SUBDOMAIN_SUFFIX: "doh"
-      DOH_TARGET: "doh.technochat.in"
+      DOH_TARGET: "doh.reddit.com"
       ADMIN_SHARED_SECRET: please-change-me
       RATE_LIMIT_WINDOW_MS: 60000
       RATE_LIMIT_MAX: 200
