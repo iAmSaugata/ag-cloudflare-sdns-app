@@ -164,8 +164,7 @@
       const code = document.createElement('code'); code.textContent = url;
       const btn = document.createElement('button'); btn.type='button'; btn.className='copybtn'; btn.textContent='Copy';
       btn.addEventListener('click', async () => {
-        const ok = await copyTextToClipboard(url);
-        const prev = btn.textContent; btn.textContent = ok ? 'Copied!' : 'Copy failed'; setTimeout(()=> btn.textContent = prev, 1200);
+        try { await navigator.clipboard.writeText(url); btn.textContent='Copied!'; setTimeout(()=>btn.textContent='Copy', 1200);} catch(_) {}
       });
       row.appendChild(lab); row.appendChild(code); row.appendChild(btn);
       li.appendChild(row); urlsList.appendChild(li);

@@ -61,7 +61,9 @@ async function cfApi(apiPath, opts = {}) {
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok || data.success === false) {
     const errMsg = (data?.errors || []).map(e => e.message).join('; ') || resp.statusText;
-    throw new Error(errMsg || `Cloudflare API error (${resp.status})`);
+    const error = new Error(errMsg || `Cloudflare API error (${resp.status})`);
+    error.status = resp.status;
+    throw error;
   }
   return data;
 }
@@ -100,7 +102,7 @@ app.post('/api/alias', requireAuth, writeLimiter, async (req, res) => {
     const payload = { type:'CNAME', name, content: DOH_TARGET, ttl:300, proxied:false };
     await cfApi(`/zones/${CF_ZONE_ID}/dns_records`, { method:'POST', body: JSON.stringify(payload) });
     return res.status(201).json({ ok:true, created:true, name, urls: buildUrls(alias) });
-  } catch (e) { return res.status(500).json({ ok:false, error:e.message || 'Unknown error' }); }
+  } catch (e) { return res.status(e.status || 500).json({ ok:false, error:e.message || 'Unknown error' }); }
 });
 
 app.get('/api/aliases', requireAuth, async (req, res) => {
@@ -124,7 +126,7 @@ app.get('/api/aliases', requireAuth, async (req, res) => {
     }
     results.sort((a,b) => a.alias.localeCompare(b.alias));
     res.json({ ok:true, count:results.length, aliases:results });
-  } catch (e) { res.status(500).json({ ok:false, error:e.message || 'Unknown error' }); }
+  } catch (e) { res.status(e.status || 500).json({ ok:false, error:e.message || 'Unknown error' }); }
 });
 
 app.post('/api/aliases/delete', requireAuth, writeLimiter, async (req, res) => {
@@ -139,25 +141,55 @@ app.post('/api/aliases/delete', requireAuth, writeLimiter, async (req, res) => {
       if (rec) { await cfApi(`/zones/${CF_ZONE_ID}/dns_records/${rec.id}`, { method:'DELETE' }); deleted.push(a); }
     }
     res.json({ ok:true, deleted });
-  } catch (e) { res.status(500).json({ ok:false, error:e.message || 'Unknown error' }); }
+  } catch (e) { res.status(e.status || 500).json({ ok:false, error:e.message || 'Unknown error' }); }
 });
 
+// SAFE RENAME: only rename if source exists and target doesn't; otherwise error.
 app.post('/api/alias/rename', requireAuth, writeLimiter, async (req, res) => {
   try {
     const { from, to } = req.body || {};
-    if (!from || !to) return res.status(400).json({ ok:false, error:'Invalid alias labels' });
-    const newName = fqdnFor(to);
-    const existingNew = await cfApi(`/zones/${CF_ZONE_ID}/dns_records?type=CNAME&name=${encodeURIComponent(newName)}`);
-    if (!(existingNew?.result?.length)) {
-      const payload = { type:'CNAME', name:newName, content:DOH_TARGET, ttl:300, proxied:false };
-      await cfApi(`/zones/${CF_ZONE_ID}/dns_records`, { method:'POST', body: JSON.stringify(payload) });
-    }
+    if (!isValidLabel(from) || !isValidLabel(to)) return res.status(400).json({ ok:false, error:'Invalid alias labels' });
+
     const oldName = fqdnFor(from);
-    const existingOld = await cfApi(`/zones/${CF_ZONE_ID}/dns_records?type=CNAME&name=${encodeURIComponent(oldName)}`);
-    const rec = existingOld?.result?.[0];
-    if (rec) await cfApi(`/zones/${CF_ZONE_ID}/dns_records/${rec.id}`, { method:'DELETE' });
-    res.json({ ok:true, renamed:{ from, to }, urls: buildUrls(to) });
-  } catch (e) { res.status(500).json({ ok:false, error:e.message || 'Unknown error' }); }
+    const newName = fqdnFor(to);
+
+    // 1) Ensure source exists (and points to DOH_TARGET)
+    const oldLookup = await cfApi(`/zones/${CF_ZONE_ID}/dns_records?type=CNAME&name=${encodeURIComponent(oldName)}`);
+    const oldRec = (oldLookup?.result || []).find(r =>
+      r?.name?.toLowerCase() === oldName.toLowerCase() &&
+      String(r?.content || '').toLowerCase() === DOH_TARGET.toLowerCase()
+    );
+    if (!oldRec) {
+      return res.status(404).json({ ok:false, error:`Source alias not found: ${oldName}` });
+    }
+
+    // 2) Ensure target does NOT exist
+    const newLookup = await cfApi(`/zones/${CF_ZONE_ID}/dns_records?type=CNAME&name=${encodeURIComponent(newName)}`);
+    const newRec = (newLookup?.result || []).find(r => r?.name?.toLowerCase() === newName.toLowerCase());
+    if (newRec) {
+      return res.status(409).json({ ok:false, error:`Target alias already exists: ${newName}` });
+    }
+
+    // 3) Create new record
+    const createPayload = { type:'CNAME', name:newName, content:DOH_TARGET, ttl:300, proxied:false };
+    const created = await cfApi(`/zones/${CF_ZONE_ID}/dns_records`, { method:'POST', body: JSON.stringify(createPayload) });
+    const createdId = created?.result?.id;
+
+    // 4) Delete old record; if this fails, roll back the new record
+    try {
+      await cfApi(`/zones/${CF_ZONE_ID}/dns_records/${oldRec.id}`, { method:'DELETE' });
+    } catch (delErr) {
+      if (createdId) {
+        try { await cfApi(`/zones/${CF_ZONE_ID}/dns_records/${createdId}`, { method:'DELETE' }); } catch(_) {}
+      }
+      const msg = delErr?.message || 'Failed to delete source alias';
+      return res.status(500).json({ ok:false, error:`${msg}. Rename aborted.` });
+    }
+
+    return res.json({ ok:true, renamed:{ from, to }, urls: buildUrls(to) });
+  } catch (e) {
+    res.status(e.status || 500).json({ ok:false, error:e.message || 'Unknown error' });
+  }
 });
 
 const port = Number(process.env.PORT || 8080);
